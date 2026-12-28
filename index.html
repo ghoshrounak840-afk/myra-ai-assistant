@@ -1,0 +1,1913 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Myra — AI Mobile Assistant</title>
+  <meta name="theme-color" content="#0d9488" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Myra AI" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="icon" type="image/png" href="./icons/favicon.png" />
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
+
+  <meta name="description" content="Myra AI mobile assistant with Hinglish voice commands, contacts, timers, alarms, reminders, notes, routines, and quick controls." />
+  <script src="./vendor/tailwindcss.min.js"></script>
+  <style>
+    :root {
+      --background: #f8fafc;
+      --content: #f1f5f9;
+      --card: #ffffff;
+      --border: #e2e8f0;
+      --card-border: #e2e8f0;
+      --foreground: #0f172a;
+      --muted-foreground: #64748b;
+      --primary: #0d9488;
+      --primary-foreground: #ffffff;
+      --secondary: #f1f5f9;
+      --secondary-foreground: #0f172a;
+      --link: #0f766e;
+      --success: #16a34a;
+      --warning: #d97706;
+      --error: #dc2626;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --background: #0b1120;
+        --content: #111a2e;
+        --card: #131f33;
+        --border: #243247;
+        --card-border: #243247;
+        --foreground: #f1f5f9;
+        --muted-foreground: #94a3b8;
+        --primary: #14b8a6;
+        --primary-foreground: #042f2e;
+        --secondary: #1b2a41;
+        --secondary-foreground: #f1f5f9;
+        --link: #5eead4;
+        --success: #22c55e;
+        --warning: #f59e0b;
+        --error: #f87171;
+      }
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; margin: 0; padding: 0; overflow: hidden; }
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+
+    @keyframes pulseRing {
+      0% { transform: scale(1); opacity: 0.45; }
+      70% { transform: scale(1.45); opacity: 0; }
+      100% { transform: scale(1.45); opacity: 0; }
+    }
+    @keyframes barWave {
+      0%, 100% { transform: scaleY(0.35); }
+      50% { transform: scaleY(1); }
+    }
+    @keyframes fadeSlideIn {
+      from { opacity: 0; transform: translateY(8px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translate(-50%, -12px); }
+      to { opacity: 1; transform: translate(-50%, 0); }
+    }
+
+    .anim-msg { animation: fadeSlideIn 0.22s ease-out both; }
+    .anim-toast { animation: toastIn 0.2s ease-out both; }
+    .listening-ring::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 2px solid var(--primary);
+      animation: pulseRing 1.4s ease-out infinite;
+    }
+    .wave-bar {
+      width: 3px;
+      height: 14px;
+      border-radius: 9999px;
+      background: currentColor;
+      transform-origin: center;
+      animation: barWave 0.75s ease-in-out infinite;
+    }
+    .wave-bar:nth-child(2) { animation-delay: 0.12s; }
+    .wave-bar:nth-child(3) { animation-delay: 0.24s; }
+    .wave-bar:nth-child(4) { animation-delay: 0.36s; }
+
+    input[type="range"].myra-range {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 6px;
+      border-radius: 9999px;
+      background: var(--secondary);
+      outline: none;
+    }
+    input[type="range"].myra-range::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+    input[type="range"].myra-range::-moz-range-thumb {
+      width: 18px;
+      height: 18px;
+      border-radius: 9999px;
+      background: var(--primary);
+      cursor: pointer;
+      border: 2px solid var(--card);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+    }
+
+    .nav-active {
+      color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+  </style>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased flex flex-col">
+
+  <!-- Toast Banner -->
+  <div id="toast" class="hidden fixed top-14 left-1/2 -translate-x-1/2 z-50 px-3.5 py-2 rounded-full bg-[var(--card)] border border-[var(--border)] shadow-lg text-xs font-medium text-[var(--foreground)] whitespace-nowrap max-w-[92vw] truncate anim-toast"></div>
+
+  <!-- Main App Shell -->
+  <div class="flex flex-col h-full w-full max-w-2xl mx-auto bg-[var(--background)] sm:border-x sm:border-[var(--border)] min-w-0">
+
+    <!-- Header -->
+    <header class="shrink-0 flex items-center justify-between gap-2 px-4 py-3 bg-[var(--card)] border-b border-[var(--border)]">
+      <div class="flex items-center gap-3 min-w-0">
+        <div id="myraOrb" class="relative w-10 h-10 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0 transition-transform duration-200">
+          <!-- Idle spark icon / Active wave bars -->
+          <svg id="orbIdleIcon" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3z"/>
+            <path d="M19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16z"/>
+          </svg>
+          <div id="orbWave" class="hidden items-center gap-0.5" aria-hidden="true">
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+            <span class="wave-bar"></span>
+          </div>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base font-semibold leading-tight tracking-tight truncate">Myra</h1>
+          <p id="myraStatus" class="text-xs text-[var(--muted-foreground)] truncate">Ready · Hinglish &amp; English</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5 shrink-0">
+        <select id="langSelect" aria-label="Voice language" class="h-8 px-2 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium focus:outline-none focus:ring-2 focus:ring-[var(--primary)]">
+          <option value="en-IN">Hinglish</option>
+          <option value="hi-IN">हिन्दी</option>
+          <option value="en-US">English</option>
+        </select>
+
+        <button id="ttsToggle" type="button" title="Toggle voice reply" aria-label="Toggle voice reply" class="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--foreground)] flex items-center justify-center hover:opacity-90 active:scale-95 transition">
+          <svg id="ttsOnIcon" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+          <svg id="ttsOffIcon" class="hidden w-4 h-4 text-[var(--muted-foreground)]" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+        </button>
+
+        <button id="installAppBtn" type="button" title="Install Myra app" aria-label="Install Myra app" class="h-8 px-2.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold flex items-center gap-1 hover:opacity-90 active:scale-95 transition">
+          <svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+          <span class="hidden sm:inline">Install</span>
+        </button>
+
+        <button id="clearChatBtn" type="button" title="Reset chat" aria-label="Reset chat" class="w-8 h-8 rounded-lg border border-[var(--border)] bg-[var(--secondary)] text-[var(--muted-foreground)] hover:text-[var(--foreground)] flex items-center justify-center active:scale-95 transition">
+          <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14H6L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4h6v2"/></svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Active Timer / Alarm Strip (only visible when something is running) -->
+    <div id="liveTimerBar" class="hidden shrink-0 px-4 py-2 bg-[var(--content)] border-b border-[var(--border)] flex items-center justify-between gap-2 text-xs">
+      <div class="flex items-center gap-2 min-w-0">
+        <span class="inline-flex w-2 h-2 rounded-full bg-[var(--success)] shrink-0"></span>
+        <span id="liveTimerText" class="font-medium truncate font-mono tabular-nums"></span>
+      </div>
+      <button id="liveTimerStop" type="button" class="px-2.5 py-1 rounded-md bg-[var(--secondary)] border border-[var(--border)] font-medium hover:opacity-80 shrink-0">Stop</button>
+    </div>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-1 overflow-hidden relative min-h-0">
+
+      <!-- TAB 1: CHAT -->
+      <section id="tab-chat" class="h-full flex flex-col">
+        <div id="chatMessages" class="flex-1 overflow-y-auto px-4 py-4 space-y-3"></div>
+
+        <!-- Quick Command Chips -->
+        <div class="shrink-0 px-3 pt-2 pb-1.5 border-t border-[var(--border)] bg-[var(--card)]/70">
+          <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1">
+            <button type="button" data-cmd="Morning briefing" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">Morning briefing</button>
+            <button type="button" data-cmd="Mummy ko call karo" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">Mummy ko call karo</button>
+            <button type="button" data-cmd="5 min ka timer lagao" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">5 min timer</button>
+            <button type="button" data-cmd="Rahul ko WhatsApp karo main aa raha hoon" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">WhatsApp Rahul</button>
+            <button type="button" data-cmd="Yaad dilao doodh lana hai" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">Add reminder</button>
+            <button type="button" data-cmd="Battery kitni hai" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">Battery check</button>
+            <button type="button" data-cmd="15% of 2400" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">Calculate</button>
+            <button type="button" data-cmd="Help" class="chip shrink-0 px-3 py-1.5 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">Commands list</button>
+          </div>
+        </div>
+
+        <!-- Composer -->
+        <form id="chatForm" class="shrink-0 px-3 pb-3 pt-1.5 bg-[var(--card)] flex items-center gap-2">
+          <button id="micBtn" type="button" title="Speak command" aria-label="Speak command" class="relative w-10 h-10 rounded-full bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] flex items-center justify-center shrink-0 hover:opacity-90 active:scale-95 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+          </button>
+          <input id="chatInput" type="text" autocomplete="off" placeholder="Bolo ya likho... (e.g. Papa ko call karo)" class="flex-1 min-w-0 h-10 px-3.5 rounded-full bg-[var(--background)] border border-[var(--border)] text-sm text-[var(--foreground)] placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          <button id="sendBtn" type="submit" aria-label="Send message" class="w-10 h-10 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] flex items-center justify-center shrink-0 hover:opacity-90 active:scale-95 transition">
+            <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
+          </button>
+        </form>
+      </section>
+
+      <!-- TAB 2: TASKS (Reminders, Alarms & Timers, Notes) -->
+      <section id="tab-tasks" class="hidden h-full overflow-y-auto px-4 py-4 space-y-4">
+        <!-- Quick Add Segment -->
+        <div class="flex items-center gap-1 p-1 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+          <button type="button" data-subtab="reminders" class="subtab-btn flex-1 py-1.5 rounded-lg text-xs font-semibold transition">Reminders</button>
+          <button type="button" data-subtab="alarms" class="subtab-btn flex-1 py-1.5 rounded-lg text-xs font-semibold transition">Timers &amp; Alarms</button>
+          <button type="button" data-subtab="notes" class="subtab-btn flex-1 py-1.5 rounded-lg text-xs font-semibold transition">Notes</button>
+        </div>
+
+        <!-- Reminders View -->
+        <div id="sub-reminders" class="space-y-3">
+          <form id="reminderForm" class="flex flex-col sm:flex-row gap-2">
+            <input id="remText" type="text" placeholder="Kya yaad dilana hai?" class="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+            <div class="flex gap-2">
+              <input id="remTime" type="time" aria-label="Reminder time" class="flex-1 sm:w-32 h-10 px-2.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              <button type="submit" class="h-10 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 active:scale-95 transition shrink-0">Add</button>
+            </div>
+          </form>
+          <div id="reminderList" class="space-y-2"></div>
+        </div>
+
+        <!-- Alarms & Timers View -->
+        <div id="sub-alarms" class="hidden space-y-4">
+          <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h2 class="text-sm font-semibold">Quick Countdown Timer</h2>
+                <p class="text-xs text-[var(--muted-foreground)]">Plays an audio chime when done</p>
+              </div>
+              <span id="timerBigDisplay" class="font-mono tabular-nums text-xl font-bold text-[var(--foreground)]">00:00</span>
+            </div>
+            <div class="flex flex-wrap gap-2">
+              <button type="button" data-timer="30" class="preset-timer px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">30 sec</button>
+              <button type="button" data-timer="60" class="preset-timer px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">1 min</button>
+              <button type="button" data-timer="300" class="preset-timer px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">5 min</button>
+              <button type="button" data-timer="600" class="preset-timer px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">10 min</button>
+              <button type="button" data-timer="1500" class="preset-timer px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">25 min</button>
+            </div>
+            <div class="flex gap-2">
+              <input id="customTimerMin" type="number" min="1" max="180" placeholder="Minutes" class="flex-1 min-w-0 h-9 px-3 rounded-lg bg-[var(--background)] border border-[var(--border)] text-xs focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              <button id="startCustomTimerBtn" type="button" class="h-9 px-4 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0">Start</button>
+              <button id="resetTimerBtn" type="button" class="h-9 px-3 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85 shrink-0">Reset</button>
+            </div>
+          </div>
+
+          <div class="space-y-2.5">
+            <h2 class="text-sm font-semibold px-0.5">Alarms</h2>
+            <form id="alarmForm" class="flex flex-col sm:flex-row gap-2">
+              <input id="alarmTime" type="time" required aria-label="Alarm time" class="h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm sm:w-36 focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+              <div class="flex gap-2 flex-1">
+                <input id="alarmLabel" type="text" placeholder="Label (e.g. Subah uthna hai)" class="flex-1 min-w-0 h-10 px-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+                <button type="submit" class="h-10 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0">Set</button>
+              </div>
+            </form>
+            <div id="alarmList" class="space-y-2"></div>
+          </div>
+        </div>
+
+        <!-- Notes View -->
+        <div id="sub-notes" class="hidden space-y-3">
+          <form id="noteForm" class="space-y-2">
+            <textarea id="noteText" rows="2" placeholder="Koi quick note likho..." class="w-full p-3 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)] resize-none"></textarea>
+            <div class="flex justify-end">
+              <button type="submit" class="h-9 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">Save Note</button>
+            </div>
+          </form>
+          <div id="noteList" class="space-y-2"></div>
+        </div>
+      </section>
+
+      <!-- TAB 3: CONTACTS -->
+      <section id="tab-contacts" class="hidden h-full overflow-y-auto px-4 py-4 space-y-4">
+        <div class="flex items-center justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Saved Contacts</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Myra uses these for voice call, SMS &amp; WhatsApp</p>
+          </div>
+          <button id="toggleAddContactBtn" type="button" class="h-9 px-3 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 shrink-0">+ Add</button>
+        </div>
+
+        <form id="contactForm" class="hidden p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <input id="cName" type="text" required placeholder="Name (e.g. Mummy, Rahul)" class="h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+            <input id="cPhone" type="tel" required placeholder="Phone (+919876543210)" class="h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          </div>
+          <input id="cEmail" type="email" placeholder="Email (optional)" class="w-full h-10 px-3 rounded-xl bg-[var(--background)] border border-[var(--border)] text-sm focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+          <div class="flex justify-end gap-2 pt-1">
+            <button id="cancelContactBtn" type="button" class="h-9 px-3 rounded-xl bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium">Cancel</button>
+            <button type="submit" class="h-9 px-4 rounded-xl bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold">Save Contact</button>
+          </div>
+        </form>
+
+        <input id="contactSearch" type="search" placeholder="Search contacts..." class="w-full h-10 px-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] text-sm placeholder:text-[var(--muted-foreground)] focus:outline-none focus:ring-2 focus:ring-[var(--primary)]" />
+
+        <div id="contactList" class="space-y-2"></div>
+      </section>
+
+      <!-- TAB 4: CONTROLS & ROUTINES -->
+      <section id="tab-controls" class="hidden h-full overflow-y-auto px-4 py-4 space-y-5">
+
+        <!-- Live Device Status -->
+        <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p class="text-xs text-[var(--muted-foreground)]">Live Time &amp; Device Info</p>
+            <p id="liveClock" class="text-xl font-semibold font-mono tabular-nums mt-0.5">--:--</p>
+            <p id="liveDate" class="text-xs text-[var(--muted-foreground)]"></p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <div class="px-3 py-2 rounded-xl bg-[var(--secondary)] border border-[var(--border)]">
+              <span class="text-[var(--muted-foreground)] block">Battery</span>
+              <span id="batteryReadout" class="font-semibold font-mono tabular-nums">Checking…</span>
+            </div>
+            <button id="testVibrateBtn" type="button" class="px-3 py-2 rounded-xl bg-[var(--secondary)] border border-[var(--border)] hover:opacity-85 active:scale-95 transition text-left">
+              <span class="text-[var(--muted-foreground)] block">Haptics</span>
+              <span class="font-semibold">Test</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Quick Controls -->
+        <div class="space-y-2.5">
+          <div class="flex items-center justify-between">
+            <h2 class="text-sm font-semibold">Quick Phone Toggles</h2>
+            <span class="text-xs text-[var(--muted-foreground)]">Interactive preview</span>
+          </div>
+          <div id="toggleGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2.5"></div>
+        </div>
+
+        <!-- Sliders -->
+        <div class="p-4 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-4">
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="brightnessSlider" class="font-medium">Brightness</label>
+              <span id="brightnessVal" class="font-mono tabular-nums text-[var(--muted-foreground)]">75%</span>
+            </div>
+            <input id="brightnessSlider" type="range" min="10" max="100" value="75" class="myra-range w-full" />
+          </div>
+          <div class="space-y-1.5">
+            <div class="flex justify-between text-xs">
+              <label for="volumeSlider" class="font-medium">Assistant Volume</label>
+              <span id="volumeVal" class="font-mono tabular-nums text-[var(--muted-foreground)]">80%</span>
+            </div>
+            <input id="volumeSlider" type="range" min="0" max="100" value="80" class="myra-range w-full" />
+          </div>
+          <div class="flex flex-wrap gap-2 pt-1">
+            <button id="wakeLockBtn" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">Keep Screen On: Off</button>
+            <button id="geoBtn" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">My Location</button>
+            <button id="notifPermBtn" type="button" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">Enable Alerts</button>
+          </div>
+          <p id="geoReadout" class="hidden text-xs text-[var(--muted-foreground)]"></p>
+        </div>
+
+        <!-- 1-Tap Routines -->
+        <div class="space-y-2.5">
+          <h2 class="text-sm font-semibold">Smart Routines</h2>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <button type="button" data-routine="morning" class="routine-btn text-left p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] transition">
+              <div class="text-sm font-semibold">Morning Routine</div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Briefing, Wi-Fi On, DND Off, Volume 80%</p>
+            </button>
+            <button type="button" data-routine="drive" class="routine-btn text-left p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] transition">
+              <div class="text-sm font-semibold">Drive Mode</div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">Bluetooth On, Brightness 90%, Open Maps</p>
+            </button>
+            <button type="button" data-routine="focus" class="routine-btn text-left p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] transition">
+              <div class="text-sm font-semibold">Study / Focus</div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">DND On, 25 min timer start</p>
+            </button>
+            <button type="button" data-routine="night" class="routine-btn text-left p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] hover:border-[var(--primary)] active:scale-[0.99] transition">
+              <div class="text-sm font-semibold">Good Night</div>
+              <p class="text-xs text-[var(--muted-foreground)] mt-0.5">DND On, Brightness 20%, Torch Off, Volume 20%</p>
+            </button>
+          </div>
+        </div>
+
+        <!-- Honest Capability Note -->
+        <div class="p-4 rounded-2xl bg-[var(--content)] border border-[var(--border)] space-y-2 text-xs">
+          <h3 class="font-semibold text-sm text-[var(--foreground)]">Web App vs. Native Android</h3>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            <strong class="text-[var(--foreground)]">Works directly right now:</strong> Voice commands &amp; speech replies, one-tap Call (<code class="px-1 rounded bg-[var(--secondary)]">tel:</code>), SMS, WhatsApp, Email, Maps, YouTube, Search, live Timers/Alarms with audio chime, Reminders, Notes, Calculator, Battery &amp; Wake Lock (where browser supports).
+          </p>
+          <p class="text-[var(--muted-foreground)] leading-relaxed">
+            <strong class="text-[var(--foreground)]">Needs Native Android APK:</strong> Silently toggling real system Wi-Fi/Bluetooth/Torch/DND, reading OTPs/notifications, or auto-clicking inside other apps requires an Android app using Accessibility Service &amp; system Intents.
+          </p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Tab Navigation -->
+    <nav aria-label="Primary navigation" class="shrink-0 grid grid-cols-4 gap-1 px-2 py-2 bg-[var(--card)] border-t border-[var(--border)]">
+      <button type="button" data-tab="chat" class="nav-btn nav-active flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span>Myra</span>
+      </button>
+      <button type="button" data-tab="tasks" class="nav-btn text-[var(--muted-foreground)] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition relative">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
+        <span>Tasks</span>
+        <span id="tasksBadge" class="hidden absolute top-1 right-5 min-w-[16px] h-4 px-1 rounded-full bg-[var(--primary)] text-[var(--primary-foreground)] text-[10px] font-bold flex items-center justify-center"></span>
+      </button>
+      <button type="button" data-tab="contacts" class="nav-btn text-[var(--muted-foreground)] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span>Contacts</span>
+      </button>
+      <button type="button" data-tab="controls" class="nav-btn text-[var(--muted-foreground)] flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-xl text-xs font-medium transition">
+        <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="4" y1="21" x2="4" y2="14"/><line x1="4" y1="10" x2="4" y2="3"/><line x1="12" y1="21" x2="12" y2="12"/><line x1="12" y1="8" x2="12" y2="3"/><line x1="20" y1="21" x2="20" y2="16"/><line x1="20" y1="12" x2="20" y2="3"/><line x1="1" y1="14" x2="7" y2="14"/><line x1="9" y1="8" x2="15" y2="8"/><line x1="17" y1="16" x2="23" y2="16"/></svg>
+        <span>Controls</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Brightness simulation overlay (gentle dim only when lowered) -->
+  <div id="dimOverlay" class="pointer-events-none fixed inset-0 bg-black transition-opacity duration-200 z-40" style="opacity: 0;"></div>
+
+  <script>
+    (() => {
+      "use strict";
+
+      const STORAGE_KEY = "myra_assistant_state_v1";
+
+      const DEFAULT_STATE = {
+        lang: "en-IN",
+        tts: true,
+        controls: {
+          wifi: true,
+          bluetooth: false,
+          torch: false,
+          dnd: false,
+          airplane: false,
+          saver: false
+        },
+        brightness: 75,
+        volume: 80,
+        contacts: [
+          { id: "c1", name: "Mummy", phone: "+919876543210", email: "" },
+          { id: "c2", name: "Papa", phone: "+919876501234", email: "" },
+          { id: "c3", name: "Rahul", phone: "+919811122233", email: "rahul@example.com" }
+        ],
+        reminders: [
+          { id: "r1", text: "Paani peena hai", time: "14:00", done: false, fired: false },
+          { id: "r2", text: "Phone charge lagana", time: "21:30", done: false, fired: false }
+        ],
+        alarms: [
+          { id: "a1", time: "07:00", label: "Subah uthna hai", enabled: true, firedToday: "" }
+        ],
+        notes: [
+          { id: "n1", text: "Sample note: Myra ko bole 'Rahul ko WhatsApp karo hello'", ts: Date.now() }
+        ],
+        messages: []
+      };
+
+      let state = loadState();
+      let activeTab = "chat";
+      let activeSubTab = "reminders";
+      let timerEndAt = null;
+      let timerLabel = "Timer";
+      let wakeLockSentinel = null;
+      let recognition = null;
+      let isListening = false;
+      let toastTimeout = null;
+      let batteryLevelText = "N/A";
+
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return structuredClone(DEFAULT_STATE);
+          const parsed = JSON.parse(raw);
+          return {
+            ...structuredClone(DEFAULT_STATE),
+            ...parsed,
+            controls: { ...DEFAULT_STATE.controls, ...(parsed.controls || {}) }
+          };
+        } catch {
+          return structuredClone(DEFAULT_STATE);
+        }
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+        } catch {
+          // ignore storage quota errors
+        }
+      }
+
+      function uid(prefix = "id") {
+        return `${prefix}_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
+      }
+
+      function escapeHtml(str) {
+        return String(str ?? "")
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function formatDigits(phone) {
+        return String(phone || "").replace(/[^\d+]/g, "");
+      }
+
+      function waDigits(phone) {
+        const only = String(phone || "").replace(/\D/g, "");
+        if (only.length === 10) return "91" + only;
+        return only;
+      }
+
+      function showToast(msg) {
+        const el = document.getElementById("toast");
+        el.textContent = msg;
+        el.classList.remove("hidden");
+        clearTimeout(toastTimeout);
+        toastTimeout = setTimeout(() => el.classList.add("hidden"), 2600);
+      }
+
+      function vibrate(pattern = [40]) {
+        if (navigator.vibrate) {
+          try { navigator.vibrate(pattern); } catch {}
+        }
+      }
+
+      function playChime() {
+        try {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (!AudioCtx) return;
+          const ctx = new AudioCtx();
+          const notes = [587.33, 880, 1174.66];
+          notes.forEach((freq, i) => {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.value = freq;
+            const start = ctx.currentTime + i * 0.16;
+            gain.gain.setValueAtTime(0.001, start);
+            gain.gain.exponentialRampToValueAtTime(0.18 * (state.volume / 100 || 0.5), start + 0.03);
+            gain.gain.exponentialRampToValueAtTime(0.001, start + 0.42);
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            osc.start(start);
+            osc.stop(start + 0.45);
+          });
+        } catch {}
+      }
+
+      function notifyUser(title, body) {
+        playChime();
+        vibrate([120, 60, 120]);
+        showToast(`${title}: ${body}`);
+        if ("Notification" in window && Notification.permission === "granted") {
+          try { new Notification(title, { body }); } catch {}
+        }
+      }
+
+      function setOrbState(mode, statusText) {
+        const orb = document.getElementById("myraOrb");
+        const idle = document.getElementById("orbIdleIcon");
+        const wave = document.getElementById("orbWave");
+        const status = document.getElementById("myraStatus");
+        const micBtn = document.getElementById("micBtn");
+
+        if (mode === "listening") {
+          orb.classList.add("listening-ring");
+          micBtn.classList.add("listening-ring");
+          idle.classList.add("hidden");
+          wave.classList.remove("hidden");
+          wave.classList.add("flex");
+          status.textContent = statusText || "Listening… boliye";
+        } else if (mode === "speaking") {
+          orb.classList.remove("listening-ring");
+          micBtn.classList.remove("listening-ring");
+          idle.classList.add("hidden");
+          wave.classList.remove("hidden");
+          wave.classList.add("flex");
+          status.textContent = statusText || "Speaking…";
+        } else {
+          orb.classList.remove("listening-ring");
+          micBtn.classList.remove("listening-ring");
+          idle.classList.remove("hidden");
+          wave.classList.add("hidden");
+          wave.classList.remove("flex");
+          status.textContent = statusText || "Ready · Hinglish & English";
+        }
+      }
+
+      function speak(text) {
+        if (!state.tts || !("speechSynthesis" in window)) return;
+        try {
+          window.speechSynthesis.cancel();
+          const clean = String(text).replace(/[*_`#]/g, "").slice(0, 280);
+          const utter = new SpeechSynthesisUtterance(clean);
+          utter.lang = state.lang;
+          utter.volume = Math.max(0, Math.min(1, state.volume / 100));
+          utter.rate = 1.02;
+          const voices = window.speechSynthesis.getVoices();
+          const match = voices.find(v => v.lang === state.lang)
+            || voices.find(v => v.lang.startsWith(state.lang.slice(0, 2)))
+            || voices.find(v => v.lang.includes("IN"));
+          if (match) utter.voice = match;
+          utter.onstart = () => setOrbState("speaking", "Speaking…");
+          utter.onend = () => { if (!isListening) setOrbState("idle"); };
+          utter.onerror = () => { if (!isListening) setOrbState("idle"); };
+          window.speechSynthesis.speak(utter);
+        } catch {}
+      }
+
+      // Safe arithmetic evaluator (no eval / Function)
+      function safeEvalMath(expr) {
+        let s = expr
+          .toLowerCase()
+          .replace(/×|x/g, "*")
+          .replace(/÷/g, "/")
+          .replace(/,/g, "")
+          .replace(/(\d+(?:\.\d+)?)\s*%\s*of\s*(\d+(?:\.\d+)?)/g, "(($1/100)*$2)")
+          .replace(/(\d+(?:\.\d+)?)\s*ka\s*(\d+(?:\.\d+)?)\s*%/g, "(($2/100)*$1)")
+          .replace(/sqrt\s*\(?\s*(\d+(?:\.\d+)?)\s*\)?/g, (_, n) => String(Math.sqrt(parseFloat(n))))
+          .replace(/[^0-9+\-*/().\s]/g, "")
+          .trim();
+
+        if (!s || !/\d/.test(s)) return null;
+        if (!/^[0-9+\-*/().\s]+$/.test(s)) return null;
+
+        // Shunting-yard parser
+        const tokens = s.match(/\d+(?:\.\d+)?|[+\-*/()]/g);
+        if (!tokens || tokens.length < 3) return null;
+
+        const out = [];
+        const ops = [];
+        const prec = { "+": 1, "-": 1, "*": 2, "/": 2 };
+
+        for (let i = 0; i < tokens.length; i++) {
+          const t = tokens[i];
+          if (/^\d/.test(t)) {
+            out.push(parseFloat(t));
+          } else if (t === "(") {
+            ops.push(t);
+          } else if (t === ")") {
+            while (ops.length && ops[ops.length - 1] !== "(") out.push(ops.pop());
+            if (!ops.length) return null;
+            ops.pop();
+          } else if (t in prec) {
+            // unary minus support
+            if (t === "-" && (i === 0 || tokens[i - 1] === "(" || tokens[i - 1] in prec)) {
+              out.push(0);
+            }
+            while (ops.length && ops[ops.length - 1] in prec && prec[ops[ops.length - 1]] >= prec[t]) {
+              out.push(ops.pop());
+            }
+            ops.push(t);
+          }
+        }
+        while (ops.length) {
+          const op = ops.pop();
+          if (op === "(" || op === ")") return null;
+          out.push(op);
+        }
+
+        const stack = [];
+        for (const t of out) {
+          if (typeof t === "number") {
+            stack.push(t);
+          } else {
+            if (stack.length < 2) return null;
+            const b = stack.pop();
+            const a = stack.pop();
+            if (t === "+") stack.push(a + b);
+            if (t === "-") stack.push(a - b);
+            if (t === "*") stack.push(a * b);
+            if (t === "/") {
+              if (b === 0) return "∞";
+              stack.push(a / b);
+            }
+          }
+        }
+        if (stack.length !== 1 || Number.isNaN(stack[0])) return null;
+        return Number.isInteger(stack[0]) ? stack[0] : Number(stack[0].toFixed(4));
+      }
+
+      function findContact(query) {
+        if (!query) return null;
+        const q = query.toLowerCase().trim();
+        return state.contacts.find(c => c.name.toLowerCase() === q)
+          || state.contacts.find(c => q.includes(c.name.toLowerCase()))
+          || state.contacts.find(c => c.name.toLowerCase().includes(q) && q.length >= 2)
+          || null;
+      }
+
+      function extractPhone(text) {
+        const m = text.match(/(\+?\d[\d\s-]{8,14}\d)/);
+        return m ? formatDigits(m[1]) : null;
+      }
+
+      function startTimer(seconds, label = "Timer") {
+        timerEndAt = Date.now() + seconds * 1000;
+        timerLabel = label;
+        updateTimerUI();
+      }
+
+      function stopTimer() {
+        timerEndAt = null;
+        document.getElementById("liveTimerBar").classList.add("hidden");
+        document.getElementById("timerBigDisplay").textContent = "00:00";
+      }
+
+      function formatDuration(sec) {
+        const s = Math.max(0, Math.ceil(sec));
+        const m = Math.floor(s / 60);
+        const r = s % 60;
+        return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
+      }
+
+      function updateTimerUI() {
+        const bar = document.getElementById("liveTimerBar");
+        const barText = document.getElementById("liveTimerText");
+        const big = document.getElementById("timerBigDisplay");
+
+        if (!timerEndAt) {
+          bar.classList.add("hidden");
+          return;
+        }
+        const rem = (timerEndAt - Date.now()) / 1000;
+        if (rem <= 0) {
+          const doneLabel = timerLabel;
+          stopTimer();
+          notifyUser("Myra Timer Done", `${doneLabel} poora ho gaya!`);
+          addMessage("myra", `Timer complete: **${doneLabel}** poora ho gaya!`, [
+            { label: "Start 5 min again", type: "cmd", value: "5 min ka timer lagao" }
+          ]);
+          speak(`${doneLabel} poora ho gaya!`);
+          return;
+        }
+        const formatted = formatDuration(rem);
+        bar.classList.remove("hidden");
+        barText.textContent = `${timerLabel} · ${formatted} left`;
+        big.textContent = formatted;
+      }
+
+      function formatNow() {
+        const d = new Date();
+        return {
+          time: d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }),
+          time24: `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`,
+          date: d.toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short", year: "numeric" }),
+          dayKey: d.toISOString().slice(0, 10)
+        };
+      }
+
+      function addMessage(sender, text, actions = []) {
+        state.messages.push({ id: uid("m"), sender, text, actions, ts: Date.now() });
+        if (state.messages.length > 60) state.messages = state.messages.slice(-60);
+        saveState();
+        renderChat();
+      }
+
+      function formatInlineMd(text) {
+        return escapeHtml(text).replace(/\*\*(.+?)\*\*/g, "<strong class='font-semibold'>$1</strong>");
+      }
+
+      function renderChat() {
+        const container = document.getElementById("chatMessages");
+        container.innerHTML = state.messages.map(m => {
+          const isUser = m.sender === "user";
+          const actionsHtml = (m.actions || []).length ? `
+            <div class="flex flex-wrap gap-1.5 mt-2.5 pt-2 border-t border-[var(--border)]">
+              ${m.actions.map(a => {
+                if (a.type === "link") {
+                  return `<a href="${escapeHtml(a.href)}" target="${a.href.startsWith("http") ? "_blank" : "_self"}" rel="noopener noreferrer" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90 active:scale-95 transition">${escapeHtml(a.label)}</a>`;
+                }
+                if (a.type === "copy") {
+                  return `<button type="button" data-copy="${escapeHtml(a.value)}" class="msg-action inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">${escapeHtml(a.label)}</button>`;
+                }
+                if (a.type === "tab") {
+                  return `<button type="button" data-gotab="${escapeHtml(a.value)}" data-gosub="${escapeHtml(a.sub || "")}" class="msg-action inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">${escapeHtml(a.label)}</button>`;
+                }
+                return `<button type="button" data-runcmd="${escapeHtml(a.value)}" class="msg-action inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-[var(--secondary)] text-[var(--foreground)] border border-[var(--border)] text-xs font-medium hover:opacity-85 active:scale-95 transition">${escapeHtml(a.label)}</button>`;
+              }).join("")}
+            </div>` : "";
+
+          return `
+            <div class="flex ${isUser ? "justify-end" : "justify-start"} anim-msg">
+              <div class="${isUser
+                ? "max-w-[85%] rounded-2xl rounded-br-md px-3.5 py-2.5 bg-[var(--primary)] text-[var(--primary-foreground)] text-sm leading-relaxed"
+                : "max-w-[90%] rounded-2xl rounded-bl-md px-3.5 py-2.5 bg-[var(--card)] border border-[var(--border)] text-[var(--foreground)] text-sm leading-relaxed"}">
+                <div class="whitespace-pre-line">${formatInlineMd(m.text)}</div>
+                ${actionsHtml}
+              </div>
+            </div>
+          `;
+        }).join("");
+        container.scrollTop = container.scrollHeight;
+      }
+
+      // Main Hinglish / Hindi / English Command Parser
+      function processCommand(rawText) {
+        const text = rawText.trim();
+        if (!text) return;
+
+        addMessage("user", text);
+        const lower = text.toLowerCase();
+
+        // 1. Morning Briefing / Today's summary
+        if (/(morning briefing|good morning|aaj ka plan|briefing|status report)/.test(lower)) {
+          const now = formatNow();
+          const pending = state.reminders.filter(r => !r.done).length;
+          const activeAlarms = state.alarms.filter(a => a.enabled).length;
+          const reply = `Good day! Abhi **${now.time}** hai (${now.date}).\n• Battery: **${batteryLevelText}**\n• Pending reminders: **${pending}**\n• Active alarms: **${activeAlarms}**\n• Saved notes: **${state.notes.length}**`;
+          addMessage("myra", reply, [
+            { label: "View Tasks", type: "tab", value: "tasks", sub: "reminders" },
+            { label: "Open Controls", type: "tab", value: "controls" }
+          ]);
+          speak(`Abhi ${now.time} hai. Aapke ${pending} reminders pending hain.`);
+          return;
+        }
+
+        // 2. Call Intent
+        if (/\b(call|phone|dial|ring)\b/.test(lower) || /call karo|phone lagao|baat karao/.test(lower)) {
+          const contact = findContact(lower);
+          const phone = contact ? formatDigits(contact.phone) : extractPhone(text);
+          if (phone) {
+            const label = contact ? contact.name : phone;
+            const reply = `**${label}** (${phone}) ko call karne ke liye ready hoon. Tap karke dial karo:`;
+            addMessage("myra", reply, [
+              { label: `Call ${label}`, type: "link", href: `tel:${phone}` },
+              { label: "WhatsApp", type: "link", href: `https://wa.me/${waDigits(phone)}` },
+              { label: "Copy Number", type: "copy", value: phone }
+            ]);
+            speak(`${label} ko call laga rahi hoon.`);
+            return;
+          }
+          addMessage("myra", "Kis ko call karna hai? Contact save karo ya direct number bolo, jaise: **Call 9876543210**.", [
+            { label: "Manage Contacts", type: "tab", value: "contacts" }
+          ]);
+          speak("Kis ko call karna hai? Contact ka naam ya number boliye.");
+          return;
+        }
+
+        // 3. WhatsApp Intent
+        if (/\b(whatsapp|wp|wa)\b/.test(lower)) {
+          const contact = findContact(lower);
+          const phone = contact ? waDigits(contact.phone) : waDigits(extractPhone(text) || "");
+          let msg = "";
+          const m1 = text.match(/(?:whatsapp|wp|wa)\s+(?:karo|bhejo|message)?\s*(?:to)?\s*[\w+]+(?:\s+ko)?\s*(?:whatsapp|wp|message|karo|bhejo|ki)?\s+(.+)/i);
+          if (contact) {
+            const after = text.slice(text.toLowerCase().indexOf(contact.name.toLowerCase()) + contact.name.length);
+            msg = after.replace(/^(\s*(ko|to|whatsapp|wp|wa|pe|par|message|msg|bhejo|karo|send|ki))+\s*/i, "").trim();
+          } else if (m1) {
+            msg = m1[1].trim();
+          }
+          if (phone) {
+            const url = `https://wa.me/${phone}${msg ? `?text=${encodeURIComponent(msg)}` : ""}`;
+            const label = contact ? contact.name : `+${phone}`;
+            const reply = msg
+              ? `**${label}** ke liye WhatsApp ready hai:\n"${msg}"`
+              : `**${label}** ki WhatsApp chat kholne ke liye tap karo:`;
+            addMessage("myra", reply, [
+              { label: `Open WhatsApp (${label})`, type: "link", href: url },
+              ...(msg ? [{ label: "Copy Text", type: "copy", value: msg }] : [])
+            ]);
+            speak(`${label} ko WhatsApp ready hai.`);
+            return;
+          }
+          addMessage("myra", "Contact nahi mila. Pehle Contacts mein add karo ya number likho: **WhatsApp 9876543210 hello**", [
+            { label: "Open Contacts", type: "tab", value: "contacts" }
+          ]);
+          return;
+        }
+
+        // 4. SMS Intent
+        if (/\b(sms|text)\b/.test(lower) || /message bhejo|msg bhejo/.test(lower)) {
+          const contact = findContact(lower);
+          const phone = contact ? formatDigits(contact.phone) : extractPhone(text);
+          let msg = "";
+          if (contact) {
+            const after = text.slice(text.toLowerCase().indexOf(contact.name.toLowerCase()) + contact.name.length);
+            msg = after.replace(/^(\s*(ko|to|sms|text|message|msg|bhejo|karo|send|ki))+\s*/i, "").trim();
+          }
+          if (phone) {
+            const label = contact ? contact.name : phone;
+            const smsHref = `sms:${phone}${msg ? `?body=${encodeURIComponent(msg)}` : ""}`;
+            addMessage("myra", `**${label}** ko SMS bhejne ke liye ready hai${msg ? `: "${msg}"` : "."}`, [
+              { label: `Send SMS to ${label}`, type: "link", href: smsHref },
+              { label: "Send via WhatsApp", type: "link", href: `https://wa.me/${waDigits(phone)}${msg ? `?text=${encodeURIComponent(msg)}` : ""}` }
+            ]);
+            speak(`${label} ko SMS ready hai.`);
+            return;
+          }
+          addMessage("myra", "SMS ke liye contact ka naam ya phone number batao.", [
+            { label: "Open Contacts", type: "tab", value: "contacts" }
+          ]);
+          return;
+        }
+
+        // 5. Email Intent
+        if (/\b(email|mail)\b/.test(lower)) {
+          const contact = findContact(lower);
+          const emailMatch = text.match(/[\w.+-]+@[\w-]+\.[\w.-]+/);
+          const addr = emailMatch ? emailMatch[0] : (contact && contact.email ? contact.email : "");
+          if (addr) {
+            const label = contact ? contact.name : addr;
+            const subject = encodeURIComponent("Message via Myra");
+            addMessage("myra", `**${label}** (${addr}) ke liye Email draft ready hai:`, [
+              { label: `Compose Email`, type: "link", href: `mailto:${addr}?subject=${subject}` },
+              { label: "Copy Email", type: "copy", value: addr }
+            ]);
+            speak(`${label} ke liye email ready hai.`);
+            return;
+          }
+          addMessage("myra", "Email address nahi mila. Contact mein email save karo ya type karo: **Email rahul@example.com**", [
+            { label: "Manage Contacts", type: "tab", value: "contacts" }
+          ]);
+          return;
+        }
+
+        // 6. Timer Intent
+        if (/\b(timer|countdown)\b/.test(lower)) {
+          const minMatch = lower.match(/(\d+(?:\.\d+)?)\s*(min|minute|minutes|m)\b/);
+          const secMatch = lower.match(/(\d+)\s*(sec|second|seconds|s)\b/);
+          const hrMatch = lower.match(/(\d+(?:\.\d+)?)\s*(hr|hour|hours|ghanta|ghante)\b/);
+          let totalSec = 0;
+          if (hrMatch) totalSec += parseFloat(hrMatch[1]) * 3600;
+          if (minMatch) totalSec += parseFloat(minMatch[1]) * 60;
+          if (secMatch) totalSec += parseInt(secMatch[1], 10);
+          if (totalSec <= 0) {
+            const bareNum = lower.match(/(\d+)/);
+            if (bareNum) totalSec = parseInt(bareNum[1], 10) * 60;
+          }
+          if (totalSec > 0) {
+            const desc = totalSec >= 60
+              ? `${Math.round(totalSec / 60)} min timer`
+              : `${totalSec} sec timer`;
+            startTimer(totalSec, desc);
+            addMessage("myra", `**${desc}** start kar diya! Khatam hone par chime bajegi.`, [
+              { label: "View Timer", type: "tab", value: "tasks", sub: "alarms" }
+            ]);
+            speak(`${desc} shuru kar diya.`);
+            return;
+          }
+        }
+
+        // 7. Alarm Intent
+        if (/\b(alarm|jagna|uthao)\b/.test(lower)) {
+          const m = lower.match(/(\d{1,2})(?::(\d{2}))?\s*(am|pm|baje)?/);
+          if (m) {
+            let hr = parseInt(m[1], 10);
+            const min = m[2] ? parseInt(m[2], 10) : 0;
+            const period = m[3];
+            if (period === "pm" && hr < 12) hr += 12;
+            if (period === "am" && hr === 12) hr = 0;
+            if (period === "baje" && /raat|shaam|evening|night/.test(lower) && hr < 12) hr += 12;
+            if (hr >= 0 && hr <= 23 && min >= 0 && min <= 59) {
+              const tStr = `${String(hr).padStart(2, "0")}:${String(min).padStart(2, "0")}`;
+              state.alarms.unshift({ id: uid("a"), time: tStr, label: "Myra Alarm", enabled: true, firedToday: "" });
+              saveState();
+              renderAlarms();
+              addMessage("myra", `Alarm set ho gaya: **${tStr}**!`, [
+                { label: "View Alarms", type: "tab", value: "tasks", sub: "alarms" }
+              ]);
+              speak(`Alarm ${tStr} par set kar diya.`);
+              return;
+            }
+          }
+          addMessage("myra", "Kis time ka alarm lagana hai? Jaise: **7:30 am alarm** ya **subah 7 baje alarm**.", [
+            { label: "Open Alarms", type: "tab", value: "tasks", sub: "alarms" }
+          ]);
+          return;
+        }
+
+        // 8. Reminder Intent
+        if (/^(remind|reminder|yaad dilao|task add|add task)/.test(lower) || /yaad dilana|reminder lagao/.test(lower)) {
+          const cleaned = text
+            .replace(/^(remind me to|remind me|remind|reminder lagao|reminder|yaad dilao|yaad dilana|task add|add task)\s*:?\s*/i, "")
+            .replace(/\b(ka reminder|reminder lagao|yaad dilao|yaad dilana)\b/gi, "")
+            .trim();
+          const finalTask = cleaned || "New task";
+          const tMatch = finalTask.match(/\b(\d{1,2}:\d{2})\b/);
+          const timeVal = tMatch ? tMatch[1].padStart(5, "0") : "";
+          state.reminders.unshift({ id: uid("r"), text: finalTask, time: timeVal, done: false, fired: false });
+          saveState();
+          renderReminders();
+          updateBadges();
+          addMessage("myra", `Reminder save ho gaya: **${finalTask}**${timeVal ? ` (${timeVal})` : ""}`, [
+            { label: "Open Tasks", type: "tab", value: "tasks", sub: "reminders" }
+          ]);
+          speak(`Reminder save kar diya: ${finalTask}`);
+          return;
+        }
+
+        // 9. Note Intent
+        if (/^(note|likho|likh lo|save note)/.test(lower) || /note save/.test(lower)) {
+          const noteBody = text
+            .replace(/^(save note|note save|note likho|note|likh lo|likho)\s*:?\s*/i, "")
+            .trim();
+          if (noteBody) {
+            state.notes.unshift({ id: uid("n"), text: noteBody, ts: Date.now() });
+            saveState();
+            renderNotes();
+            addMessage("myra", `Note save ho gaya:\n"${noteBody}"`, [
+              { label: "View Notes", type: "tab", value: "tasks", sub: "notes" }
+            ]);
+            speak("Note save kar diya.");
+            return;
+          }
+        }
+
+        // 10. Device Quick Toggles
+        const toggleMap = [
+          { key: "wifi", names: ["wi-fi", "wifi", "internet"] },
+          { key: "bluetooth", names: ["bluetooth", "bt"] },
+          { key: "torch", names: ["flashlight", "torch", "light"] },
+          { key: "dnd", names: ["dnd", "do not disturb", "silent", "mute phone"] },
+          { key: "airplane", names: ["airplane", "flight mode"] },
+          { key: "saver", names: ["battery saver", "power saver"] }
+        ];
+        for (const item of toggleMap) {
+          if (item.names.some(n => lower.includes(n))) {
+            const turnOff = /\b(off|band|disable|stop)\b/.test(lower);
+            const turnOn = /\b(on|chalu|enable|start)\b/.test(lower);
+            if (turnOn || turnOff) {
+              state.controls[item.key] = turnOn ? true : false;
+              saveState();
+              renderControls();
+              const label = item.key.toUpperCase();
+              addMessage("myra", `**${label}** ${state.controls[item.key] ? "ON" : "OFF"} kar diya (in-app preview; real OS toggle requires Android APK).`, [
+                { label: "Open Controls", type: "tab", value: "controls" }
+              ]);
+              speak(`${label} ${state.controls[item.key] ? "on" : "off"} kar diya.`);
+              return;
+            }
+          }
+        }
+
+        // Brightness / Volume commands
+        const brightMatch = lower.match(/brightness\s*(\d{1,3})/);
+        if (brightMatch) {
+          const val = Math.max(10, Math.min(100, parseInt(brightMatch[1], 10)));
+          state.brightness = val;
+          saveState();
+          applySliders();
+          addMessage("myra", `Screen brightness preview **${val}%** set kar di.`);
+          speak(`Brightness ${val} percent set kar di.`);
+          return;
+        }
+        const volMatch = lower.match(/volume\s*(\d{1,3})/);
+        if (volMatch) {
+          const val = Math.max(0, Math.min(100, parseInt(volMatch[1], 10)));
+          state.volume = val;
+          saveState();
+          applySliders();
+          addMessage("myra", `Assistant volume **${val}%** set kar diya.`);
+          speak(`Volume ${val} percent set kar diya.`);
+          return;
+        }
+
+        // 11. Battery Check
+        if (/battery|charging|charge kitna/.test(lower)) {
+          addMessage("myra", `Abhi battery status: **${batteryLevelText}**`, [
+            { label: "Open Controls", type: "tab", value: "controls" }
+          ]);
+          speak(`Battery status ${batteryLevelText} hai.`);
+          return;
+        }
+
+        // 12. Time & Date
+        if (/(what time|time kya|samay|kitne baje)/.test(lower)) {
+          const now = formatNow();
+          addMessage("myra", `Abhi **${now.time}** ho rahe hain.`);
+          speak(`Abhi ${now.time} ho rahe hain.`);
+          return;
+        }
+        if (/(today.*date|aaj ki date|aaj kaun sa din|date kya)/.test(lower)) {
+          const now = formatNow();
+          addMessage("myra", `Aaj **${now.date}** hai.`);
+          speak(`Aaj ${now.date} hai.`);
+          return;
+        }
+
+        // 13. Open Apps / Maps / YouTube / Web Search
+        if (/youtube/.test(lower)) {
+          const q = text.replace(/\b(open|kholo|play|chalao|on|pe|par|youtube|search|mein|song|music)\b/gi, (m) => /^(song|music)$/i.test(m) ? m : "").replace(/\s+/g, " ").trim();
+          const url = q ? `https://www.youtube.com/results?search_query=${encodeURIComponent(q)}` : "https://www.youtube.com";
+          addMessage("myra", q ? `YouTube par **${q}** search ready hai:` : "YouTube kholne ke liye tap karo:", [
+            { label: q ? `Watch "${q}"` : "Open YouTube", type: "link", href: url }
+          ]);
+          speak("YouTube link ready hai.");
+          return;
+        }
+        if (/(maps|navigate|rasta|directions|location)/.test(lower)) {
+          const q = text.replace(/\b(open|kholo|navigate|to|rasta|dikhao|directions|maps|google|pe|par|location)\b/gi, "").replace(/\s+/g, " ").trim();
+          const url = q ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(q)}` : "https://www.google.com/maps";
+          addMessage("myra", q ? `Maps par **${q}** ke directions ready hain:` : "Google Maps kholne ke liye tap karo:", [
+            { label: q ? `Navigate to ${q}` : "Open Maps", type: "link", href: url }
+          ]);
+          speak("Maps link ready hai.");
+          return;
+        }
+        if (/instagram/.test(lower)) {
+          addMessage("myra", "Instagram kholne ke liye tap karo:", [{ label: "Open Instagram", type: "link", href: "https://www.instagram.com" }]);
+          return;
+        }
+        if (/spotify/.test(lower)) {
+          addMessage("myra", "Spotify kholne ke liye tap karo:", [{ label: "Open Spotify", type: "link", href: "https://open.spotify.com" }]);
+          return;
+        }
+        if (/^(search|google|find)\b/.test(lower) || /search karo/.test(lower)) {
+          const q = text.replace(/^(search|google|find|on google)\s*/i, "").replace(/(google pe|search karo|dhundo)/gi, "").trim();
+          if (q) {
+            addMessage("myra", `Google par **${q}** search ready hai:`, [
+              { label: `Search "${q}"`, type: "link", href: `https://www.google.com/search?q=${encodeURIComponent(q)}` }
+            ]);
+            speak(`${q} search kar rahi hoon.`);
+            return;
+          }
+        }
+
+        // 14. Math / Calculator
+        const mathVal = safeEvalMath(text);
+        if (mathVal !== null) {
+          addMessage("myra", `Answer: **${mathVal}**`, [
+            { label: "Copy Result", type: "copy", value: String(mathVal) }
+          ]);
+          speak(`Answer hai ${mathVal}`);
+          return;
+        }
+
+        // 15. Jokes / Small Talk / Help
+        if (/joke|hasi|funny/.test(lower)) {
+          const jokes = [
+            "Teacher: Homework kyun nahi kiya?\nStudent: Sir, phone ki battery khatam ho gayi thi… aur dimag flight mode par tha!",
+            "Dost: Yaar phone hang ho raha hai.\nMain: Usko thoda chill karne de, subah se reels scroll kar raha hai!",
+            "Mummy: Phone chhod aur so ja!\nMain: Bas 5 minute aur… aur 2 ghante gayab."
+          ];
+          const j = jokes[Math.floor(Math.random() * jokes.length)];
+          addMessage("myra", j);
+          speak(j.replace(/\n/g, " "));
+          return;
+        }
+
+        if (/(help|kya kar sakti|commands|features|tum kaun ho)/.test(lower)) {
+          addMessage("myra",
+            "Main **Myra** hoon, aapki personal AI mobile assistant! Ye try karo:\n" +
+            "• **Call / WhatsApp / SMS / Email:** \"Mummy ko call karo\", \"Rahul ko WhatsApp karo hello\"\n" +
+            "• **Timer & Alarm:** \"5 min ka timer lagao\", \"7:30 am alarm\"\n" +
+            "• **Reminders & Notes:** \"Yaad dilao doodh lana hai\", \"Note: WiFi pass 1234\"\n" +
+            "• **Apps & Web:** \"YouTube pe lofi chalao\", \"Navigate to airport\", \"Search weather\"\n" +
+            "• **Device & Math:** \"Battery kitni hai\", \"Brightness 50\", \"15% of 2400\""
+          );
+          speak("Aap mujhse call, message, timer, alarm, reminder, notes, search ya calculations karwa sakte hain.");
+          return;
+        }
+
+        if (/^(hi|hello|hey|namaste|hii|myra)\b/.test(lower)) {
+          addMessage("myra", "Namaste! Boliye aaj kya kaam karna hai? Call, WhatsApp, timer, reminder, ya web search—main ready hoon.");
+          speak("Namaste! Boliye aaj kya kaam karna hai?");
+          return;
+        }
+
+        if (/(thank|shukriya|dhanyavad|awesome|badiya)/.test(lower)) {
+          addMessage("myra", "Koi baat nahi! Jab bhi zarurat ho, bas **Myra** bolo.");
+          speak("Koi baat nahi! Hamesha ready hoon.");
+          return;
+        }
+
+        // Fallback: Helpful suggestion + Google search option
+        addMessage("myra", `Samjhi! Kya aap **"${text}"** ke baare mein search karna chahte hain ya iska reminder banau?`, [
+          { label: "Search Google", type: "link", href: `https://www.google.com/search?q=${encodeURIComponent(text)}` },
+          { label: "Save as Reminder", type: "cmd", value: `Yaad dilao ${text}` },
+          { label: "Save as Note", type: "cmd", value: `Note ${text}` }
+        ]);
+      }
+
+      // Render Tasks / Alarms / Notes
+      function renderReminders() {
+        const list = document.getElementById("reminderList");
+        if (!state.reminders.length) {
+          list.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">Koi reminder nahi hai. Upar se add karo ya Myra ko bolo!</div>`;
+          return;
+        }
+        list.innerHTML = state.reminders.map(r => `
+          <div class="flex items-center gap-3 p-3 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <input type="checkbox" data-rem-toggle="${escapeHtml(r.id)}" ${r.done ? "checked" : ""} class="w-4 h-4 accent-[var(--primary)] cursor-pointer shrink-0" />
+            <div class="flex-1 min-w-0">
+              <p class="text-sm leading-snug break-words ${r.done ? "line-through text-[var(--muted-foreground)]" : ""}">${escapeHtml(r.text)}</p>
+              ${r.time ? `<p class="text-xs text-[var(--muted-foreground)] font-mono tabular-nums mt-0.5">${escapeHtml(r.time)}</p>` : ""}
+            </div>
+            <button type="button" data-rem-del="${escapeHtml(r.id)}" aria-label="Delete reminder" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--error)] hover:bg-[var(--secondary)] transition shrink-0">
+              <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+            </button>
+          </div>
+        `).join("");
+      }
+
+      function renderAlarms() {
+        const list = document.getElementById("alarmList");
+        if (!state.alarms.length) {
+          list.innerHTML = `<div class="p-5 text-center rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">No alarms set yet.</div>`;
+          return;
+        }
+        list.innerHTML = state.alarms.map(a => `
+          <div class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)]">
+            <div class="min-w-0">
+              <p class="text-lg font-semibold font-mono tabular-nums leading-none ${a.enabled ? "" : "text-[var(--muted-foreground)]"}">${escapeHtml(a.time)}</p>
+              <p class="text-xs text-[var(--muted-foreground)] truncate mt-1">${escapeHtml(a.label || "Alarm")}</p>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+              <button type="button" data-alarm-toggle="${escapeHtml(a.id)}" class="px-3 py-1.5 rounded-full text-xs font-semibold border transition ${a.enabled ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent" : "bg-[var(--secondary)] text-[var(--muted-foreground)] border-[var(--border)]"}">${a.enabled ? "On" : "Off"}</button>
+              <button type="button" data-alarm-del="${escapeHtml(a.id)}" aria-label="Delete alarm" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--error)]">
+                <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+              </button>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function renderNotes() {
+        const list = document.getElementById("noteList");
+        if (!state.notes.length) {
+          list.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">Koi note saved nahi hai.</div>`;
+          return;
+        }
+        list.innerHTML = state.notes.map(n => `
+          <div class="p-3.5 rounded-xl bg-[var(--card)] border border-[var(--border)] space-y-2">
+            <p class="text-sm whitespace-pre-line break-words">${escapeHtml(n.text)}</p>
+            <div class="flex items-center justify-between text-xs text-[var(--muted-foreground)]">
+              <span>${new Date(n.ts).toLocaleString("en-IN", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })}</span>
+              <div class="flex items-center gap-2">
+                <button type="button" data-copy="${escapeHtml(n.text)}" class="note-copy hover:text-[var(--foreground)] font-medium">Copy</button>
+                <button type="button" data-note-del="${escapeHtml(n.id)}" class="hover:text-[var(--error)] font-medium">Delete</button>
+              </div>
+            </div>
+          </div>
+        `).join("");
+      }
+
+      function renderContacts(filter = "") {
+        const list = document.getElementById("contactList");
+        const q = filter.toLowerCase().trim();
+        const items = state.contacts.filter(c =>
+          !q || c.name.toLowerCase().includes(q) || c.phone.includes(q)
+        );
+        if (!items.length) {
+          list.innerHTML = `<div class="p-6 text-center rounded-2xl bg-[var(--card)] border border-[var(--border)] text-xs text-[var(--muted-foreground)]">No contacts found.</div>`;
+          return;
+        }
+        list.innerHTML = items.map(c => {
+          const phone = formatDigits(c.phone);
+          const initials = c.name.split(/\s+/).map(p => p[0] || "").join("").slice(0, 2).toUpperCase();
+          return `
+            <div class="p-3.5 rounded-2xl bg-[var(--card)] border border-[var(--border)] space-y-2.5">
+              <div class="flex items-center justify-between gap-3">
+                <div class="flex items-center gap-3 min-w-0">
+                  <div class="w-9 h-9 rounded-full bg-[var(--secondary)] border border-[var(--border)] flex items-center justify-center text-xs font-bold shrink-0">${escapeHtml(initials)}</div>
+                  <div class="min-w-0">
+                    <p class="text-sm font-semibold truncate">${escapeHtml(c.name)}</p>
+                    <p class="text-xs text-[var(--muted-foreground)] font-mono truncate">${escapeHtml(c.phone)}</p>
+                  </div>
+                </div>
+                <button type="button" data-contact-del="${escapeHtml(c.id)}" aria-label="Delete contact" class="p-1.5 rounded-lg text-[var(--muted-foreground)] hover:text-[var(--error)] shrink-0">
+                  <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+                </button>
+              </div>
+              <div class="flex flex-wrap gap-1.5">
+                <a href="tel:${escapeHtml(phone)}" class="px-3 py-1.5 rounded-lg bg-[var(--primary)] text-[var(--primary-foreground)] text-xs font-semibold hover:opacity-90">Call</a>
+                <a href="https://wa.me/${escapeHtml(waDigits(phone))}" target="_blank" rel="noopener noreferrer" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">WhatsApp</a>
+                <a href="sms:${escapeHtml(phone)}" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">SMS</a>
+                ${c.email ? `<a href="mailto:${escapeHtml(c.email)}" class="px-3 py-1.5 rounded-lg bg-[var(--secondary)] border border-[var(--border)] text-xs font-medium hover:opacity-85">Email</a>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+      }
+
+      const CONTROL_META = [
+        { key: "wifi", label: "Wi-Fi", desc: "Network" },
+        { key: "bluetooth", label: "Bluetooth", desc: "Audio & devices" },
+        { key: "torch", label: "Torch", desc: "Flashlight" },
+        { key: "dnd", label: "DND", desc: "Silence alerts" },
+        { key: "airplane", label: "Airplane", desc: "Flight mode" },
+        { key: "saver", label: "Power Saver", desc: "Extend battery" }
+      ];
+
+      function renderControls() {
+        const grid = document.getElementById("toggleGrid");
+        grid.innerHTML = CONTROL_META.map(item => {
+          const on = !!state.controls[item.key];
+          return `
+            <button type="button" data-ctrl="${item.key}" class="text-left p-3.5 rounded-2xl border transition active:scale-[0.98] ${on ? "bg-[var(--primary)] text-[var(--primary-foreground)] border-transparent" : "bg-[var(--card)] text-[var(--foreground)] border-[var(--border)]"}">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-sm font-semibold">${item.label}</span>
+                <span class="text-xs font-semibold opacity-85">${on ? "On" : "Off"}</span>
+              </div>
+              <p class="text-xs mt-1 ${on ? "opacity-85" : "text-[var(--muted-foreground)]"}">${item.desc}</p>
+            </button>
+          `;
+        }).join("");
+      }
+
+      function applySliders() {
+        document.getElementById("brightnessSlider").value = state.brightness;
+        document.getElementById("brightnessVal").textContent = `${state.brightness}%`;
+        document.getElementById("volumeSlider").value = state.volume;
+        document.getElementById("volumeVal").textContent = `${state.volume}%`;
+        const dimOpacity = Math.max(0, (100 - state.brightness) / 100) * 0.45;
+        document.getElementById("dimOverlay").style.opacity = String(dimOpacity.toFixed(2));
+      }
+
+      function updateBadges() {
+        const pending = state.reminders.filter(r => !r.done).length;
+        const badge = document.getElementById("tasksBadge");
+        if (pending > 0) {
+          badge.textContent = String(pending);
+          badge.classList.remove("hidden");
+          badge.classList.add("flex");
+        } else {
+          badge.classList.add("hidden");
+          badge.classList.remove("flex");
+        }
+      }
+
+      function switchTab(tab, sub = "") {
+        activeTab = tab;
+        ["chat", "tasks", "contacts", "controls"].forEach(t => {
+          document.getElementById(`tab-${t}`).classList.toggle("hidden", t !== tab);
+        });
+        document.querySelectorAll(".nav-btn").forEach(btn => {
+          const active = btn.dataset.tab === tab;
+          btn.classList.toggle("nav-active", active);
+          btn.classList.toggle("text-[var(--muted-foreground)]", !active);
+        });
+        if (sub && tab === "tasks") switchSubTab(sub);
+      }
+
+      function switchSubTab(sub) {
+        activeSubTab = sub;
+        ["reminders", "alarms", "notes"].forEach(s => {
+          document.getElementById(`sub-${s}`).classList.toggle("hidden", s !== sub);
+        });
+        document.querySelectorAll(".subtab-btn").forEach(btn => {
+          const active = btn.dataset.subtab === sub;
+          btn.classList.toggle("bg-[var(--card)]", active);
+          btn.classList.toggle("text-[var(--foreground)]", active);
+          btn.classList.toggle("shadow-sm", active);
+          btn.classList.toggle("text-[var(--muted-foreground)]", !active);
+        });
+      }
+
+      function runRoutine(name) {
+        if (name === "morning") {
+          state.controls.wifi = true;
+          state.controls.dnd = false;
+          state.volume = 80;
+          saveState();
+          renderControls();
+          applySliders();
+          switchTab("chat");
+          processCommand("Morning briefing");
+        } else if (name === "drive") {
+          state.controls.bluetooth = true;
+          state.brightness = 95;
+          saveState();
+          renderControls();
+          applySliders();
+          switchTab("chat");
+          addMessage("myra", "**Drive Mode** activated: Bluetooth ON, Brightness 95%. Safe driving!", [
+            { label: "Open Google Maps", type: "link", href: "https://www.google.com/maps" }
+          ]);
+          speak("Drive mode chalu ho gaya. Safe driving!");
+        } else if (name === "focus") {
+          state.controls.dnd = true;
+          saveState();
+          renderControls();
+          startTimer(25 * 60, "Focus Session");
+          switchTab("chat");
+          addMessage("myra", "**Study / Focus Mode** started: DND ON aur 25 min timer chalu!", [
+            { label: "View Timer", type: "tab", value: "tasks", sub: "alarms" }
+          ]);
+          speak("Focus mode shuru. 25 minute ka timer lag gaya.");
+        } else if (name === "night") {
+          state.controls.dnd = true;
+          state.controls.torch = false;
+          state.brightness = 25;
+          state.volume = 25;
+          saveState();
+          renderControls();
+          applySliders();
+          showToast("Good Night routine active");
+          speak("Good night! DND on aur brightness kam kar di.");
+        }
+      }
+
+      // Voice Recognition
+      function setupVoice() {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        const micBtn = document.getElementById("micBtn");
+        micBtn.addEventListener("click", () => {
+          if (!SR) {
+            showToast("Voice input is not supported in this browser");
+            addMessage("myra", "Is browser mein live microphone API available nahi hai. Chrome (Android/Desktop) try karo ya seedha type karo!");
+            return;
+          }
+          if (isListening && recognition) {
+            recognition.stop();
+            return;
+          }
+          recognition = new SR();
+          recognition.lang = state.lang;
+          recognition.interimResults = false;
+          recognition.maxAlternatives = 1;
+
+          recognition.onstart = () => {
+            isListening = true;
+            vibrate([30]);
+            setOrbState("listening", "Listening… boliye");
+          };
+          recognition.onresult = (event) => {
+            const transcript = event.results?.[0]?.[0]?.transcript;
+            if (transcript) {
+              document.getElementById("chatInput").value = transcript;
+              processCommand(transcript);
+              document.getElementById("chatInput").value = "";
+            }
+          };
+          recognition.onerror = (e) => {
+            showToast(e.error === "not-allowed" ? "Microphone permission denied" : "Voice error, try typing");
+          };
+          recognition.onend = () => {
+            isListening = false;
+            setOrbState("idle");
+          };
+          try {
+            recognition.start();
+          } catch {
+            isListening = false;
+            setOrbState("idle");
+          }
+        });
+      }
+
+      // Real Battery API
+      function initBattery() {
+        const readout = document.getElementById("batteryReadout");
+        if (!navigator.getBattery) {
+          batteryLevelText = "Browser unsupported";
+          readout.textContent = "N/A";
+          return;
+        }
+        navigator.getBattery().then(b => {
+          const update = () => {
+            const pct = Math.round(b.level * 100);
+            const chg = b.charging ? " · Charging" : "";
+            batteryLevelText = `${pct}%${chg}`;
+            readout.textContent = `${pct}%${b.charging ? " ⚡" : ""}`;
+          };
+          update();
+          b.addEventListener("levelchange", update);
+          b.addEventListener("chargingchange", update);
+        }).catch(() => {
+          batteryLevelText = "Unavailable";
+          readout.textContent = "N/A";
+        });
+      }
+
+      // Tick every second: Clock + Timers + Alarms + Timed Reminders
+      function tick() {
+        const now = formatNow();
+        document.getElementById("liveClock").textContent = now.time;
+        document.getElementById("liveDate").textContent = now.date;
+
+        updateTimerUI();
+
+        // Check alarms
+        state.alarms.forEach(a => {
+          if (a.enabled && a.time === now.time24 && a.firedToday !== now.dayKey) {
+            a.firedToday = now.dayKey;
+            saveState();
+            notifyUser("Myra Alarm", `${a.time} — ${a.label || "Alarm!"}`);
+            speak(`Alarm! ${a.label || "Uthne ka time ho gaya."}`);
+          }
+        });
+
+        // Check timed reminders
+        let remChanged = false;
+        state.reminders.forEach(r => {
+          if (!r.done && !r.fired && r.time && r.time === now.time24) {
+            r.fired = true;
+            remChanged = true;
+            notifyUser("Reminder", r.text);
+            speak(`Reminder: ${r.text}`);
+          }
+        });
+        if (remChanged) saveState();
+      }
+
+      function updateTtsIcons() {
+        document.getElementById("ttsOnIcon").classList.toggle("hidden", !state.tts);
+        document.getElementById("ttsOffIcon").classList.toggle("hidden", state.tts);
+      }
+
+      function seedWelcomeIfEmpty() {
+        if (state.messages.length === 0) {
+          state.messages = [
+            {
+              id: uid("m"),
+              sender: "myra",
+              text: "Namaste! Main **Myra** hoon, aapki AI mobile assistant.\nMujhe Hinglish, Hindi ya English mein voice ya text se command do — jaise **\"Mummy ko call karo\"**, **\"5 min ka timer lagao\"**, ya **\"Rahul ko WhatsApp karo hello\"**.",
+              actions: [
+                { label: "Morning Briefing", type: "cmd", value: "Morning briefing" },
+                { label: "All Commands", type: "cmd", value: "Help" }
+              ],
+              ts: Date.now()
+            }
+          ];
+          saveState();
+        }
+      }
+
+      // Wire events
+      function bindEvents() {
+        // Navigation
+        document.querySelectorAll(".nav-btn").forEach(btn => {
+          btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+        });
+        document.querySelectorAll(".subtab-btn").forEach(btn => {
+          btn.addEventListener("click", () => switchSubTab(btn.dataset.subtab));
+        });
+
+        // Header controls
+        const langSelect = document.getElementById("langSelect");
+        langSelect.value = state.lang;
+        langSelect.addEventListener("change", () => {
+          state.lang = langSelect.value;
+          saveState();
+          showToast(`Language: ${langSelect.options[langSelect.selectedIndex].text}`);
+        });
+
+        document.getElementById("ttsToggle").addEventListener("click", () => {
+          state.tts = !state.tts;
+          if (!state.tts && "speechSynthesis" in window) window.speechSynthesis.cancel();
+          saveState();
+          updateTtsIcons();
+          showToast(state.tts ? "Voice replies On" : "Voice replies Muted");
+        });
+
+        document.getElementById("clearChatBtn").addEventListener("click", () => {
+          state.messages = [];
+          seedWelcomeIfEmpty();
+          renderChat();
+          showToast("Chat reset");
+        });
+
+        // Timer bar stop
+        document.getElementById("liveTimerStop").addEventListener("click", () => {
+          stopTimer();
+          showToast("Timer stopped");
+        });
+
+        // Chat submit
+        document.getElementById("chatForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const input = document.getElementById("chatInput");
+          const val = input.value.trim();
+          if (!val) return;
+          input.value = "";
+          processCommand(val);
+        });
+
+        // Quick command chips
+        document.querySelectorAll(".chip").forEach(chip => {
+          chip.addEventListener("click", () => processCommand(chip.dataset.cmd));
+        });
+
+        // Delegated message action buttons
+        document.getElementById("chatMessages").addEventListener("click", (e) => {
+          const btn = e.target.closest("button");
+          if (!btn) return;
+          if (btn.dataset.copy) {
+            navigator.clipboard?.writeText(btn.dataset.copy).then(() => showToast("Copied!")).catch(() => showToast("Copy failed"));
+          } else if (btn.dataset.gotab) {
+            switchTab(btn.dataset.gotab, btn.dataset.gosub || "");
+          } else if (btn.dataset.runcmd) {
+            processCommand(btn.dataset.runcmd);
+          }
+        });
+
+        // Reminders
+        document.getElementById("reminderForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const textEl = document.getElementById("remText");
+          const timeEl = document.getElementById("remTime");
+          const txt = textEl.value.trim();
+          if (!txt) return;
+          state.reminders.unshift({ id: uid("r"), text: txt, time: timeEl.value || "", done: false, fired: false });
+          textEl.value = "";
+          timeEl.value = "";
+          saveState();
+          renderReminders();
+          updateBadges();
+          showToast("Reminder added");
+        });
+
+        document.getElementById("reminderList").addEventListener("change", (e) => {
+          const id = e.target.dataset.remToggle;
+          if (!id) return;
+          const item = state.reminders.find(r => r.id === id);
+          if (item) {
+            item.done = e.target.checked;
+            saveState();
+            renderReminders();
+            updateBadges();
+          }
+        });
+
+        document.getElementById("reminderList").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-rem-del]");
+          if (!btn) return;
+          state.reminders = state.reminders.filter(r => r.id !== btn.dataset.remDel);
+          saveState();
+          renderReminders();
+          updateBadges();
+        });
+
+        // Timers
+        document.querySelectorAll(".preset-timer").forEach(btn => {
+          btn.addEventListener("click", () => {
+            const sec = parseInt(btn.dataset.timer, 10);
+            startTimer(sec, sec >= 60 ? `${sec / 60} min timer` : `${sec} sec timer`);
+            showToast("Timer started");
+          });
+        });
+
+        document.getElementById("startCustomTimerBtn").addEventListener("click", () => {
+          const m = parseFloat(document.getElementById("customTimerMin").value);
+          if (!m || m <= 0) { showToast("Enter valid minutes"); return; }
+          startTimer(m * 60, `${m} min timer`);
+          document.getElementById("customTimerMin").value = "";
+          showToast("Timer started");
+        });
+
+        document.getElementById("resetTimerBtn").addEventListener("click", () => {
+          stopTimer();
+          showToast("Timer reset");
+        });
+
+        // Alarms
+        document.getElementById("alarmForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const t = document.getElementById("alarmTime").value;
+          const lbl = document.getElementById("alarmLabel").value.trim() || "Alarm";
+          if (!t) return;
+          state.alarms.unshift({ id: uid("a"), time: t, label: lbl, enabled: true, firedToday: "" });
+          document.getElementById("alarmLabel").value = "";
+          saveState();
+          renderAlarms();
+          showToast(`Alarm set for ${t}`);
+        });
+
+        document.getElementById("alarmList").addEventListener("click", (e) => {
+          const tog = e.target.closest("[data-alarm-toggle]");
+          if (tog) {
+            const a = state.alarms.find(x => x.id === tog.dataset.alarmToggle);
+            if (a) { a.enabled = !a.enabled; saveState(); renderAlarms(); }
+            return;
+          }
+          const del = e.target.closest("[data-alarm-del]");
+          if (del) {
+            state.alarms = state.alarms.filter(x => x.id !== del.dataset.alarmDel);
+            saveState();
+            renderAlarms();
+          }
+        });
+
+        // Notes
+        document.getElementById("noteForm").addEventListener("submit", (e) => {
+          e.preventDefault();
+          const el = document.getElementById("noteText");
+          const txt = el.value.trim();
+          if (!txt) return;
+          state.notes.unshift({ id: uid("n"), text: txt, ts: Date.now() });
+          el.value = "";
+          saveState();
+          renderNotes();
+          showToast("Note saved");
+        });
+
+        document.getElementById("noteList").addEventListener("click", (e) => {
+          const cp = e.target.closest(".note-copy");
+          if (cp) {
+            navigator.clipboard?.writeText(cp.dataset.copy).then(() => showToast("Note copied!"));
+            return;
+          }
+          const del = e.target.closest("[data-note-del]");
+          if (del) {
+            state.notes = state.notes.filter(n => n.id !== del.dataset.noteDel);
+            saveState();
+            renderNotes();
+          }
+        });
+
+        // Contacts
+        const contactForm = document.getElementById("contactForm");
+        document.getElementById("toggleAddContactBtn").addEventListener("click", () => {
+          contactForm.classList.toggle("hidden");
+        });
+        document.getElementById("cancelContactBtn").addEventListener("click", () => {
+          contactForm.classList.add("hidden");
+        });
+        contactForm.addEventListener("submit", (e) => {
+          e.preventDefault();
+          const name = document.getElementById("cName").value.trim();
+          const phone = document.getElementById("cPhone").value.trim();
+          const email = document.getElementById("cEmail").value.trim();
+          if (!name || !phone) return;
+          state.contacts.unshift({ id: uid("c"), name, phone, email });
+          contactForm.reset();
+          contactForm.classList.add("hidden");
+          saveState();
+          renderContacts(document.getElementById("contactSearch").value);
+          showToast(`${name} saved`);
+        });
+        document.getElementById("contactSearch").addEventListener("input", (e) => renderContacts(e.target.value));
+        document.getElementById("contactList").addEventListener("click", (e) => {
+          const del = e.target.closest("[data-contact-del]");
+          if (!del) return;
+          state.contacts = state.contacts.filter(c => c.id !== del.dataset.contactDel);
+          saveState();
+          renderContacts(document.getElementById("contactSearch").value);
+          showToast("Contact removed");
+        });
+
+        // Quick Controls
+        document.getElementById("toggleGrid").addEventListener("click", (e) => {
+          const btn = e.target.closest("[data-ctrl]");
+          if (!btn) return;
+          const key = btn.dataset.ctrl;
+          state.controls[key] = !state.controls[key];
+          vibrate([20]);
+          saveState();
+          renderControls();
+          showToast(`${key.toUpperCase()} ${state.controls[key] ? "On" : "Off"} (preview)`);
+        });
+
+        document.getElementById("brightnessSlider").addEventListener("input", (e) => {
+          state.brightness = parseInt(e.target.value, 10);
+          saveState();
+          applySliders();
+        });
+        document.getElementById("volumeSlider").addEventListener("input", (e) => {
+          state.volume = parseInt(e.target.value, 10);
+          saveState();
+          applySliders();
+        });
+
+        document.getElementById("testVibrateBtn").addEventListener("click", () => {
+          if (navigator.vibrate) {
+            navigator.vibrate([50, 40, 50]);
+            showToast("Vibrated!");
+          } else {
+            showToast("Vibration API not supported here");
+          }
+        });
+
+        document.getElementById("wakeLockBtn").addEventListener("click", async (e) => {
+          const btn = e.currentTarget;
+          if (!("wakeLock" in navigator)) {
+            showToast("Wake Lock not supported in this browser");
+            return;
+          }
+          try {
+            if (wakeLockSentinel) {
+              await wakeLockSentinel.release();
+              wakeLockSentinel = null;
+              btn.textContent = "Keep Screen On: Off";
+              showToast("Screen wake lock released");
+            } else {
+              wakeLockSentinel = await navigator.wakeLock.request("screen");
+              wakeLockSentinel.addEventListener("release", () => {
+                wakeLockSentinel = null;
+                btn.textContent = "Keep Screen On: Off";
+              });
+              btn.textContent = "Keep Screen On: On";
+              showToast("Screen will stay awake");
+            }
+          } catch {
+            showToast("Could not activate Wake Lock");
+          }
+        });
+
+        document.getElementById("geoBtn").addEventListener("click", () => {
+          const out = document.getElementById("geoReadout");
+          out.classList.remove("hidden");
+          if (!navigator.geolocation) {
+            out.textContent = "Geolocation not supported in this browser.";
+            return;
+          }
+          out.textContent = "Finding location…";
+          navigator.geolocation.getCurrentPosition(
+            pos => {
+              const lat = pos.coords.latitude.toFixed(5);
+              const lng = pos.coords.longitude.toFixed(5);
+              out.innerHTML = `Lat: <span class="font-mono">${lat}</span>, Lng: <span class="font-mono">${lng}</span> · <a href="https://www.google.com/maps?q=${lat},${lng}" target="_blank" rel="noopener noreferrer" class="text-[var(--link)] underline">Open in Maps</a>`;
+            },
+            () => { out.textContent = "Location permission denied or unavailable."; }
+          );
+        });
+
+        document.getElementById("notifPermBtn").addEventListener("click", async () => {
+          if (!("Notification" in window)) {
+            showToast("Browser notifications unavailable (in-app alerts still work)");
+            return;
+          }
+          const res = await Notification.requestPermission();
+          showToast(res === "granted" ? "Notifications enabled!" : "In-app alerts will be used");
+        });
+
+        // Routines
+        document.querySelectorAll(".routine-btn").forEach(btn => {
+          btn.addEventListener("click", () => runRoutine(btn.dataset.routine));
+        });
+      }
+
+      // Initialize
+      seedWelcomeIfEmpty();
+      renderChat();
+      renderReminders();
+      renderAlarms();
+      renderNotes();
+      renderContacts();
+      renderControls();
+      applySliders();
+      updateBadges();
+      updateTtsIcons();
+      switchSubTab("reminders");
+      setupVoice();
+      initBattery();
+      bindEvents();
+      tick();
+      setInterval(tick, 1000);
+    })();
+  </script>
+
+  <script>
+    (() => {
+      let deferredPrompt = null;
+      const btn = document.getElementById("installAppBtn");
+      const isStandalone = window.matchMedia("(display-mode: standalone)").matches || window.navigator.standalone === true;
+      if (isStandalone && btn) {
+        btn.classList.add("hidden");
+      }
+
+      window.addEventListener("beforeinstallprompt", (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (btn) btn.classList.remove("hidden");
+      });
+
+      window.addEventListener("appinstalled", () => {
+        deferredPrompt = null;
+        if (btn) btn.classList.add("hidden");
+      });
+
+      if (btn) {
+        btn.addEventListener("click", async () => {
+          if (deferredPrompt) {
+            deferredPrompt.prompt();
+            await deferredPrompt.userChoice;
+            deferredPrompt = null;
+          } else {
+            const isIOS = /iPhone|iPad|iPod/i.test(navigator.userAgent);
+            const msg = isIOS
+              ? "Safari mein Share icon (⬆) dabao aur \"Add to Home Screen\" select karo."
+              : "Browser menu (⋮) kholo aur \"Install app\" ya \"Add to Home screen\" tap karo.";
+            alert("Myra AI Install Karne Ke Liye:\n\n" + msg);
+          }
+        });
+      }
+
+      if ("serviceWorker" in navigator) {
+        window.addEventListener("load", () => {
+          navigator.serviceWorker.register("./sw.js").catch(() => {});
+        });
+      }
+    })();
+  </script>
+</body>
+</html>
